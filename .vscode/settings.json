@@ -1,0 +1,19 @@
+{
+    "editor.formatOnSave": true,
+    "php.suggest.basic": true,
+    "php.validate.enable": true,
+    "php.validate.executablePath": "C:\\php\\php.exe",
+    "files.associations": {
+        "*.html": "html",
+        "*.php": "php"
+    },
+    "[php]": {
+        "editor.defaultFormatter": "bmewburn.vscode-intelephense-client"
+    },
+    "[javascript]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[html]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    }
+}

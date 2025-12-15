@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Kişisel Harcama Takip</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="assets/css/main.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="dashboard.html">
+                <i class="bi bi-wallet2"></i> Kişisel Harcama Takip
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="dashboard.html">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="transactions.html">İşlemler</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="categories.html">Kategoriler</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="reports.html">Raporlar</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle"></i> <span id="userName">Kullanıcı</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="#" id="logoutBtn"><i class="bi bi-box-arrow-right"></i> Çıkış Yap</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div id="alert-container"></div>
+
+        <!-- İstatistik Kartları -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h6 class="card-title"><i class="bi bi-arrow-up-circle"></i> Bu Ay Gelir</h6>
+                        <h2 id="totalIncome">₺0,00</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-danger">
+                    <div class="card-body">
+                        <h6 class="card-title"><i class="bi bi-arrow-down-circle"></i> Bu Ay Gider</h6>
+                        <h2 id="totalExpense">₺0,00</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-info">
+                    <div class="card-body">
+                        <h6 class="card-title"><i class="bi bi-wallet2"></i> Bakiye</h6>
+                        <h2 id="balance">₺0,00</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Son İşlemler -->
+            <div class="col-md-8 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="bi bi-clock-history"></i> Son İşlemler</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="recentTransactions">
+                            <p class="text-center text-muted">Yükleniyor...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kategorilere Göre Giderler -->
+            <div class="col-md-4 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="bi bi-pie-chart"></i> Kategorilere Göre</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="expenseChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/components.js"></script>
+    <script src="assets/js/main.js"></script>
+    <script>
+        // Dashboard verilerini yükle
+        document.addEventListener('DOMContentLoaded', loadDashboard);
+        
+        async function loadDashboard() {
+            try {
+                const data = await API.get('/reports/dashboard.php');
+                
+                if (data.success) {
+                    const { stats, recent_transactions, expense_by_category } = data.data;
+                    
+                    // İstatistikleri göster
+                    document.getElementById('totalIncome').textContent = formatCurrency(stats.toplam_gelir);
+                    document.getElementById('totalExpense').textContent = formatCurrency(stats.toplam_gider);
+                    document.getElementById('balance').textContent = formatCurrency(stats.toplam_gelir - stats.toplam_gider);
+                    
+                    // Son işlemleri göster
+                    displayRecentTransactions(recent_transactions);
+                    
+                    // Grafik oluştur
+                    createExpenseChart(expense_by_category);
+                }
+            } catch (error) {
+                showAlert('Veriler yüklenirken hata oluştu', 'danger');
+            }
+        }
+        
+        function displayRecentTransactions(transactions) {
+            const container = document.getElementById('recentTransactions');
+            
+            if (transactions.length === 0) {
+                container.innerHTML = '<p class="text-muted text-center">Henüz işlem yok</p>';
+                return;
+            }
+            
+            let html = '<div class="list-group">';
+            transactions.forEach(t => {
+                const color = t.tur === 'gelir' ? 'success' : 'danger';
+                const icon = t.tur === 'gelir' ? 'arrow-up-circle' : 'arrow-down-circle';
+                html += `
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="bi bi-${icon} text-${color}"></i>
+                                <strong>${t.kategori_adi}</strong>
+                                ${t.aciklama ? '<br><small class="text-muted">' + t.aciklama + '</small>' : ''}
+                            </div>
+                            <div class="text-end">
+                                <strong class="text-${color}">${formatCurrency(t.tutar)}</strong>
+                                <br><small class="text-muted">${formatDate(t.tarih)}</small>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        }
+        
+        function createExpenseChart(data) {
+            if (data.length === 0) return;
+            
+            const ctx = document.getElementById('expenseChart');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: data.map(d => d.kategori_adi),
+                    datasets: [{
+                        data: data.map(d => d.toplam),
+                        backgroundColor: data.map(d => d.renk)
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
